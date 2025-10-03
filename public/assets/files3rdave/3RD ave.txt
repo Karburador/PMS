@@ -1,0 +1,25 @@
+101 - Residential - 17000, 1000 Condo Dues
+
+102, 103, 104 - Commercial - 18500 , 1000 Condo Dues
+
+105 - Admin Office
+
+201, 202, 203, 204, 205 - Residential 2BR - 17000, 1000 Condo Dues
+
+301, 302, 303, 305 - Residential 2BR - 17000, 1000 Condo Dues
+
+401, 402, 403, 404, 405 - Residential 2BR - 17000, 1000 Condo Dues
+
+501, 502, 503, 504, 505 - Residential 2BR - 17000, 1000 Condo Dues
+
+
+206, 306, 406, 506 Studio Type - 12000, 1000 Condo Dues
+
+304 Transient - 1800 Per Day
+
+
+PARKING
+
+8 Car Slots
+10 Motoy cycles
+
