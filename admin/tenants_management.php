@@ -1401,9 +1401,8 @@ document.addEventListener('DOMContentLoaded', function() {
 <input type="hidden" id="editModalTenantId" value="">
 <input type="hidden" id="ledgerTenantId" value="">
 
-
-                    <div class="p-2">
-                        <div class="card border-0 shadow-sm mb-2">
+<!-- Edit Tenant Modal -->
+<div class="modal fade" id="editTenantModal" tabindex="-1" aria-labelledby="editTenantModalLabel" aria-hidden="true">
                             <div class="card-header bg-light border-bottom py-2">
                                 <h6 class="mb-0 d-flex align-items-center text-sm">
                                     <i class="bi bi-person me-2 text-blue-600"></i>
@@ -2430,10 +2429,21 @@ function populateModal(data) {
         
         console.log('Data components:', { tenant, applicationDetails, currentLease, financialSummary, occupants });
         
+        // Debug: Check if tenant data exists
+        if (!tenant) {
+            console.error('No tenant data received!');
+            alert('No tenant data received from API');
+            return;
+        }
+        
+        console.log('Tenant name:', tenant.name);
+        console.log('Tenant email:', tenant.email);
+        console.log('Application details keys:', Object.keys(applicationDetails));
+        
         // Update modal title
         const modalTenantName = document.getElementById('modalTenantName');
         if (modalTenantName) {
-            modalTenantName.textContent = tenant.name;
+            modalTenantName.textContent = tenant.name || 'Unknown Tenant';
     } else {
             console.error('modalTenantName element not found');
         }
@@ -6396,4 +6406,3 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <?php include __DIR__ . '/../app/views/footer.php'; ?>
-                                                                                

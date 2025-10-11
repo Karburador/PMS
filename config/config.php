@@ -3,7 +3,8 @@
  * eLease Configuration File
  * Database and application settings
  */
-
+// Add this line at the top of config.php (after the database settings)
+define('SITE_URL', 'https://eleasehub.com/');
 // Set timezone to Philippines
 date_default_timezone_set('Asia/Manila');
 
@@ -41,9 +42,14 @@ $path = dirname($_SERVER['SCRIPT_NAME'] ?? '');
 if ($path !== '/' && $path !== '\\' && $path !== '.' && $path !== '') {
     // Remove admin and api subdirectories if present
     $path = str_replace(['/admin', '/api'], '', $path);
-    // Ensure path starts with / and ends with /
-    $path = '/' . trim($path, '/') . '/';
-    define('SITE_URL', $protocol . '://' . $host . $path);
+    // For production domains, always use root path
+    if ($host !== 'localhost' && strpos($host, '127.0.0.1') === false) {
+        define('SITE_URL', $protocol . '://' . $host . '/');
+    } else {
+        // Ensure path starts with / and ends with / for localhost
+        $path = '/' . trim($path, '/') . '/';
+        define('SITE_URL', $protocol . '://' . $host . $path);
+    }
 } else {
     // Default to /PMS/ for localhost, or root for production
     if ($host === 'localhost' || strpos($host, '127.0.0.1') === 0) {

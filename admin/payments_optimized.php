@@ -10,10 +10,10 @@
  * - Payment analytics dashboard
  */
 
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../app/helpers/functions.php';
-require_once __DIR__ . '/../app/helpers/billing_functions.php';
-require_once __DIR__ . '/../app/helpers/payment_archive_functions.php';
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../helpers/functions.php';
+require_once __DIR__ . '/../helpers/billing_functions.php';
+require_once __DIR__ . '/../helpers/payment_archive_functions.php';
 
 // Require admin access
 requireAdmin();
@@ -403,7 +403,7 @@ try {
     setFlashMessage('error', 'Failed to load payments data: ' . $e->getMessage());
 }
 
-include __DIR__ . '/../app/views/header.php';
+include __DIR__ . '/../views/header.php';
 ?>
 
 <!-- Main Content Area -->
@@ -1003,4 +1003,4 @@ document.addEventListener('click', function(e) {
 });
 </script>
 
-<?php include __DIR__ . '/../app/views/footer.php'; ?>
+<?php include __DIR__ . '/../views/footer.php'; ?>

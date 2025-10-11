@@ -369,7 +369,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                                     <i class="bi bi-person mr-3 text-gray-400"></i>
                                     Profile
                                 </a>
-                                <a href="/PMS/logout.php" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                <a href="<?php echo SITE_URL; ?>logout.php" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                                     <i class="bi bi-box-arrow-right mr-3 text-gray-400"></i>
                                     Logout
                                 </a>

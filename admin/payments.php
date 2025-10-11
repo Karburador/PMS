@@ -4,9 +4,9 @@
  * Modern admin page for managing tenant payments with CASH, ONLINE, and CHECK support
  */
 
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../app/helpers/functions.php';
-require_once __DIR__ . '/../app/helpers/billing_functions.php';
+require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../helpers/functions.php';
+require_once __DIR__ . '/../helpers/billing_functions.php';
 
 // Require admin access
 requireAdmin();
@@ -363,7 +363,7 @@ try {
     setFlashMessage('error', 'Failed to load payments data: ' . $e->getMessage());
 }
 
-include __DIR__ . '/../app/views/header.php';
+include __DIR__ . '/../views/header.php';
 ?>
 
 <!-- Page Header -->
@@ -874,7 +874,7 @@ include __DIR__ . '/../app/views/header.php';
                                                 <!-- First Row: View Details -->
                                                 <div class="flex items-center justify-center">
                                                     <button type="button" 
-                                                            onclick="viewPayment(<?php echo $payment['id']; ?>)"
+                                                            onclick="console.log('View button clicked'); viewPayment(<?php echo $payment['id']; ?>)"
                                                             class="action-btn inline-flex items-center justify-center w-6 h-6 text-blue-600 bg-blue-50 border border-blue-200 rounded-full hover:bg-blue-100 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-all duration-200 group/btn" 
                                                             title="View Details">
                                                         <i class="bi bi-eye text-lg group-hover/btn:scale-110 transition-transform"></i>
@@ -885,7 +885,7 @@ include __DIR__ . '/../app/views/header.php';
                                                 <div class="flex items-center justify-center space-x-0.5">
                                                     <!-- Print Receipt -->
                                                     <button type="button" 
-                                                            onclick="printReceipt(<?php echo $payment['id']; ?>)"
+                                                            onclick="console.log('Print button clicked'); printReceipt(<?php echo $payment['id']; ?>)"
                                                             class="action-btn inline-flex items-center justify-center w-6 h-6 text-gray-600 bg-gray-50 border border-gray-200 rounded-full hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-1 transition-all duration-200 group/btn" 
                                                             title="Print Receipt">
                                                         <i class="bi bi-printer text-lg group-hover/btn:scale-110 transition-transform"></i>
@@ -893,7 +893,7 @@ include __DIR__ . '/../app/views/header.php';
                                                     
                                                     <!-- Payment History -->
                                                     <button type="button" 
-                                                            onclick="viewPaymentHistory(<?php echo $payment['id']; ?>)"
+                                                            onclick="console.log('History button clicked'); viewPaymentHistory(<?php echo $payment['id']; ?>)"
                                                             class="action-btn inline-flex items-center justify-center w-6 h-6 text-purple-600 bg-purple-50 border border-purple-200 rounded-full hover:bg-purple-100 hover:text-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-1 transition-all duration-200 group/btn" 
                                                             title="Payment History">
                                                         <i class="bi bi-clock-history text-lg group-hover/btn:scale-110 transition-transform"></i>
@@ -1925,6 +1925,7 @@ function resetToInvoiceAmount() {
 
 // View payment details
 function viewPayment(paymentId) {
+    console.log('View payment clicked for ID:', paymentId);
     // Navigate to payment view page
     window.location.href = 'payment_view.php?id=' + paymentId;
 }
@@ -1955,6 +1956,7 @@ function generateNewReceipt(paymentId) {
 
 // Print receipt
 function printReceipt(paymentId) {
+    console.log('Print receipt clicked for ID:', paymentId);
     // Open payment print page in new window
     const printWindow = window.open(`payment_print.php?id=${paymentId}`, '_blank', 'width=800,height=600');
     printWindow.onload = function() {
@@ -1970,6 +1972,7 @@ function getCsrfToken() {
 
 // View payment history
 function viewPaymentHistory(paymentId) {
+    console.log('View payment history clicked for ID:', paymentId);
     // Navigate to payment history page
     window.location.href = 'payment_view.php?id=' + paymentId;
 }
@@ -2139,5 +2142,5 @@ function toggleFilters() {
     </div>
 </div>
 
-<?php include __DIR__ . '/../app/views/footer.php'; ?>
+<?php include __DIR__ . '/../views/footer.php'; ?>
 
