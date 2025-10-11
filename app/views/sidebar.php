@@ -19,502 +19,444 @@ function isActivePage($pageName) {
     }
 }
 
-// Include notification counts helper
-require_once __DIR__ . '/../helpers/notification_counts.php';
+// Helper function to check if a section should be expanded based on current page
+if (!function_exists('shouldExpandSection')) {
+function shouldExpandSection($sectionPages) {
+    foreach ($sectionPages as $page) {
+        if (isActivePage($page)) {
+            return true;
+        }
+    }
+    return false;
+}
+}
 
-// Get notification counts
-$notificationCounts = getNotificationCounts();
+// Get notification counts safely
+$notificationCounts = [];
+try {
+    if (file_exists(__DIR__ . '/../helpers/notification_counts.php')) {
+        require_once __DIR__ . '/../helpers/notification_counts.php';
+        $notificationCounts = getNotificationCounts();
+    }
+} catch (Exception $e) {
+    $notificationCounts = [
+        'pending_payments' => 0,
+        'overdue_invoices' => 0,
+        'open_maintenance' => 0,
+        'termination_requests' => 0,
+        'unread_notifications' => 0
+    ];
+}
 ?>
 
 <!-- Modern Sidebar -->
 <nav class="fixed inset-y-0 left-0 z-40 w-64 bg-white shadow-xl transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out sidebar" id="sidebar">
     <div class="flex flex-col h-full">
         <!-- Sidebar Header -->
-        <div class="flex items-center justify-between h-16 px-6 border-b border-gray-200">
+        <div class="flex items-center justify-between h-16 px-4 border-b border-gray-200 bg-gray-800">
             <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 bg-gradient-to-r from-primary-600 to-primary-800 rounded-lg flex items-center justify-center relative">
-                    <i class="bi bi-building text-white text-lg"></i>
-                    <?php 
-                    $totalNotifications = getTotalNotificationCount();
-                    if ($totalNotifications > 0): 
-                    ?>
-                    <span class="absolute -top-1 -right-1 inline-flex items-center justify-center px-3 py-1.5 text-sm font-bold leading-none text-white bg-red-500 rounded-full">
-                        <?= $totalNotifications > 99 ? '99+' : $totalNotifications ?>
-                    </span>
-                    <?php endif; ?>
+                <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg">
+                    <i class="bi bi-building text-gray-600 text-xl"></i>
                 </div>
                 <div>
-                    <h2 class="text-lg font-semibold text-gray-900">PMS</h2>
-                    <p class="text-sm text-gray-500">Property Management</p>
+                    <h2 class="text-lg font-bold text-white">PMS</h2>
+                    <p class="text-xs text-gray-300">Property Management</p>
                 </div>
             </div>
-            <button class="lg:hidden mobile-toggle p-3 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 touch-friendly" id="sidebarClose">
-                <i class="bi bi-x-lg text-xl"></i>
+            <button class="lg:hidden mobile-toggle p-2 rounded-lg text-white hover:bg-gray-600 touch-friendly" id="sidebarClose">
+                <i class="bi bi-x-lg text-lg"></i>
             </button>
         </div>
 
+        <!-- Search Bar -->
+        <div class="px-3 py-4 border-b border-gray-100">
+            <div class="relative">
+                <i class="bi bi-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                <input type="text" placeholder="Search menu..." class="w-full pl-10 pr-10 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-gray-400 focus:border-transparent transition-all duration-200" id="sidebarSearch">
+                <button type="button" id="clearSearch" class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 hidden" title="Clear search">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            </div>
+            <div id="searchResults" class="mt-2 text-xs text-gray-500 hidden">
+                <span id="searchCount">0</span> results found
+            </div>
+        </div>
+
         <!-- Sidebar Content -->
-        <div class="flex-1 overflow-y-auto py-6">
+        <div class="flex-1 overflow-y-auto py-4">
         
         <?php if (function_exists('isAdmin') && isAdmin()): ?>
-        <!-- Admin/Staff Sidebar -->
-        <div class="px-4 space-y-4">
-            <!-- Section: Operations -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header w-full flex items-center px-3 py-1.5 text-sm font-semibold text-black">
-                    <div class="flex items-center">
-                        <i class="bi bi-gear-fill mr-2 text-blue-400 flex-shrink-0"></i>
-                        <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Operations</span>
-                    </div>
-                </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>admin_dashboard.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('admin_dashboard') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Dashboard">
-                            <i class="bi bi-speedometer2 mr-2 text-lg flex-shrink-0 <?php echo isActivePage('admin_dashboard') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Dashboard</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>properties.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('properties') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-blue-300 hover:to-blue-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Properties" >
-                            <i class="bi bi-building mr-2 text-lg flex-shrink-0 <?php echo isActivePage('properties') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Properties</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>units.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('units') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Units" >
-                            <i class="bi bi-house mr-2 text-lg flex-shrink-0 <?php echo isActivePage('units') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Units</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenants.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('tenants') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Tenants" >
-                            <i class="bi bi-people mr-2 text-lg flex-shrink-0 <?php echo isActivePage('tenants') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Tenants</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>leases.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('leases') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Lease" >
-                            <i class="bi bi-file-earmark-text mr-2 text-lg flex-shrink-0 <?php echo isActivePage('leases') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Lease</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>transient_lease_process.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Transient Lease">
-                            <i class="bi bi-calendar-event mr-2 text-lg flex-shrink-0 <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Transient Lease</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="parking.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('parking') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-violet-300 hover:to-violet-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Parking Management">
-                            <i class="bi bi-car-front mr-2 text-lg flex-shrink-0 <?php echo isActivePage('parking') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Parking Management</span>
-                        </a>
-                    </li>
-                </ul>
+        <!-- Admin Sidebar -->
+        <div class="px-2 space-y-2">
+            <!-- Quick Access -->
+            <div class="mb-6">
+                <a href="<?php echo SITE_URL; ?>admin/admin_dashboard.php" class="flex items-center px-6 py-2 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('admin_dashboard') ? 'bg-gray-100 text-gray-800 shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-700'; ?>">
+                    <i class="bi bi-speedometer2 mr-3 text-lg"></i>
+                    <span>Dashboard</span>
+                </a>
             </div>
 
-            <!-- Section: Billing -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header w-full flex items-center px-3 py-1.5 text-sm font-semibold text-black">
-                    <div class="flex items-center">
-                        <i class="bi bi-credit-card mr-2 text-green-400 flex-shrink-0"></i>
-                        <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Billing</span>
+            <!-- Collapsible Sections -->
+            <div class="space-y-1">
+                <!-- Lease Management Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['properties', 'units', 'tenants_management', 'tenant_view', 'leases', 'transient_lease_process', 'transient_management', 'parking']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-building mr-3 text-gray-500"></i>
+                            <span>Lease Management</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/properties.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('properties') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-building mr-3"></i>
+                            <span>Properties</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/units.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('units') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-house mr-3"></i>
+                            <span>Units</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/tenants_management.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('tenants_management') || isActivePage('tenant_view')) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-people mr-3"></i>
+                            <span>Tenants</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/leases.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('leases') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-file-earmark-text mr-3"></i>
+                            <span>Leases</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/transient_lease_process.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-calendar-event mr-3"></i>
+                            <span>Transient Lease</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/parking.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('parking') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-car-front mr-3"></i>
+                            <span>Parking</span>
+                        </a>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>invoices.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('invoices') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-cyan-400 hover:to-cyan-500 hover:text-white hover:shadow-md'; ?>" title="Invoices">
-                            <i class="bi bi-receipt mr-2 text-lg flex-shrink-0 <?php echo isActivePage('invoices') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Invoices</span>
-                            <?php echo renderNotificationBadge($notificationCounts['overdue_invoices'], 'danger', 'overdue_invoices'); ?>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>payments.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('payments') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-indigo-300 hover:to-indigo-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Payments" >
-                            <i class="bi bi-credit-card mr-2 text-lg flex-shrink-0 <?php echo isActivePage('payments') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Payments</span>
-                            <?php echo renderNotificationBadge($notificationCounts['pending_payments'], 'warning', 'pending_payments'); ?>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>billing_water.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('billing_water') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-cyan-300 hover:to-cyan-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Water Billing">
-                            <i class="bi bi-droplet mr-2 text-lg flex-shrink-0 <?php echo isActivePage('billing_water') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Water Billing</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>payment_submissions.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('payment_submissions') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Payment Submissions">
-                            <i class="bi bi-clock-history mr-2 text-lg flex-shrink-0 <?php echo isActivePage('payment_submissions') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Payment Submissions</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
 
-            <!-- Section: Reports -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header w-full flex items-center px-3 py-1.5 text-sm font-semibold text-black">
-                    <div class="flex items-center">
-                        <i class="bi bi-clipboard-data mr-2 text-purple-400 flex-shrink-0"></i>
-                        <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Reports</span>
+                <!-- Billing Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['invoices', 'payments', 'billing_water', 'payment_submissions']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-credit-card mr-3 text-gray-500"></i>
+                            <span>Billing & Payments</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/invoices.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('invoices') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-receipt mr-3"></i>
+                            <span>Invoices</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/payments.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('payments') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-credit-card mr-3"></i>
+                            <span>Payments</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/billing_water.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('billing_water') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-droplet mr-3"></i>
+                            <span>Water Billing</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/payment_submissions.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('payment_submissions') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-clock-history mr-3"></i>
+                            <span>Payment Submissions</span>
+                        </a>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>reports.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo (isActivePage('reports') || strpos($_SERVER['PHP_SELF'], 'report_') !== false) ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-blue-500 hover:to-blue-600 hover:text-white hover:shadow-md'; ?>" title="Reports">
-                            <i class="bi bi-clipboard-data mr-2 text-lg flex-shrink-0 <?php echo (isActivePage('reports') || strpos($_SERVER['PHP_SELF'], 'report_') !== false) ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Reports</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>run_cron_manually.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('run_cron_manually') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Cron Jobs">
-                            <i class="bi bi-gear mr-2 text-lg flex-shrink-0 <?php echo isActivePage('run_cron_manually') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Cron Jobs</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
 
-            <!-- Section: Support -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header w-full flex items-center px-3 py-1.5 text-sm font-semibold text-black">
-                    <div class="flex items-center">
-                        <i class="bi bi-headset mr-2 text-orange-400 flex-shrink-0"></i>
-                        <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Support</span>
+                <!-- Reports & Analytics Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['reports', 'expense_management', 'run_cron_manually']) || strpos($_SERVER['PHP_SELF'], 'report_') !== false ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-clipboard-data mr-3 text-gray-500"></i>
+                            <span>Reports & Analytics</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/reports.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('reports') || strpos($_SERVER['PHP_SELF'], 'report_') !== false) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-clipboard-data mr-3"></i>
+                            <span>Reports</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/expense_management.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('expense_management') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-receipt mr-3"></i>
+                            <span>Expense Management</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/run_cron_manually.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('run_cron_manually') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-gear mr-3"></i>
+                            <span>Cron Jobs</span>
+                        </a>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>maintenance.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('maintenance') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-blue-600 hover:to-blue-700 hover:text-white hover:shadow-md'; ?>" title="Maintenance" >
-                            <i class="bi bi-tools mr-2 text-lg flex-shrink-0 <?php echo isActivePage('maintenance') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Maintenance</span>
-                            <?php echo renderNotificationBadge($notificationCounts['open_maintenance'], 'info', 'open_maintenance'); ?>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>contractors.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('contractors') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Contractors">
-                            <i class="bi bi-people mr-2 text-lg flex-shrink-0 <?php echo isActivePage('contractors') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Contractors</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>lease_termination_requests.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('lease_termination_requests') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Termination Requests">
-                            <i class="bi bi-x-circle mr-2 text-lg flex-shrink-0 <?php echo isActivePage('lease_termination_requests') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Termination Requests</span>
-                            <?php echo renderNotificationBadge($notificationCounts['termination_requests'], 'warning', 'termination_requests'); ?>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>announcements.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('announcements') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Announcements">
-                            <i class="bi bi-megaphone mr-2 text-lg flex-shrink-0 <?php echo isActivePage('announcements') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Announcements</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>notifications.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('notifications') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Notifications">
-                            <i class="bi bi-bell mr-2 text-lg flex-shrink-0 <?php echo isActivePage('notifications') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Notifications</span>
-                            <?php echo renderNotificationBadge($notificationCounts['unread_notifications'], 'danger', 'unread_notifications'); ?>
-                        </a>
-                    </li>
-                </ul>
-            </div>
 
-            <?php if (function_exists('isAdmin') && isAdmin()): ?>
-            <!-- Section: Administration -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header w-full flex items-center px-3 py-1.5 text-sm font-semibold text-black">
-                    <div class="flex items-center">
-                        <i class="bi bi-shield-check mr-2 text-red-400 flex-shrink-0"></i>
-                        <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Administration</span>
+                <!-- Support & Maintenance Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['maintenance', 'contractors', 'lease_termination_requests', 'announcements']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-tools mr-3 text-gray-500"></i>
+                            <span>Support & Maintenance</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/maintenance.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('maintenance') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-tools mr-3"></i>
+                            <span>Maintenance</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/contractors.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('contractors') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-people mr-3"></i>
+                            <span>Contractors</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/lease_termination_requests.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('lease_termination_requests') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-x-circle mr-3"></i>
+                            <span>Termination Requests</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/announcements.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('announcements') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-megaphone mr-3"></i>
+                            <span>Announcements</span>
+                        </a>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>staffs.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo (isActivePage('staffs') || isActivePage('staff_create')) ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-cyan-400 hover:to-cyan-500 hover:text-white hover:shadow-md'; ?>" title="Staff">
-                            <i class="bi bi-person-badge mr-2 text-lg flex-shrink-0 <?php echo (isActivePage('staffs') || isActivePage('staff_create')) ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Staff</span>
+
+                <!-- Administration Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['staffs', 'staff_create', 'settings', 'logs']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-shield-check mr-3 text-gray-500"></i>
+                            <span>Administration</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/staffs.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('staffs') || isActivePage('staff_create')) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-person-badge mr-3"></i>
+                            <span>Staff Management</span>
                         </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>settings.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('settings') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-blue-100 hover:to-blue-200 hover:text-gray-900 hover:shadow-md'; ?>" title="Settings">
-                            <i class="bi bi-sliders mr-2 text-lg flex-shrink-0 <?php echo isActivePage('settings') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Settings</span>
+                        <a href="<?php echo SITE_URL; ?>admin/settings.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('settings') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-sliders mr-3"></i>
+                            <span>Settings</span>
                         </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>logs.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('logs') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>" title="System Logs">
-                            <i class="bi bi-journal-text mr-2 text-lg flex-shrink-0 <?php echo isActivePage('logs') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">System Logs</span>
+                        <a href="<?php echo SITE_URL; ?>admin/logs.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('logs') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-journal-text mr-3"></i>
+                            <span>System Logs</span>
                         </a>
-                    </li>
-                </ul>
-            </div>
-            <?php endif; ?>
-            
-            <!-- Troubleshooting Tools Section -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header">
-                    <div class="flex items-center">
-                        <i class="bi bi-tools text-orange-600 mr-2"></i>
-                        <span class="sidebar-text font-medium text-gray-900">Troubleshooting</span>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>email_test.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('email_test') ? 'bg-orange-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-orange-300 hover:to-orange-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Email Test">
-                            <i class="bi bi-envelope-check mr-2 text-lg flex-shrink-0 <?php echo isActivePage('email_test') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Email Test</span>
+                
+                <!-- Staff Tools Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['staff_daily_checklist']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-person-badge mr-3 text-gray-500"></i>
+                            <span>Staff Tools</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/staff_daily_checklist.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('staff_daily_checklist') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-check2-square mr-3"></i>
+                            <span>Daily Checklist</span>
                         </a>
-                    </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_credentials_fix.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('tenant_credentials_fix') ? 'bg-orange-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-orange-300 hover:to-orange-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Tenant Credentials Fix">
-                            <i class="bi bi-key mr-2 text-lg flex-shrink-0 <?php echo isActivePage('tenant_credentials_fix') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Credentials Fix</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-            
-            <!-- Staff Tools Section -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header">
-                    <div class="flex items-center">
-                        <i class="bi bi-person-badge text-green-600 mr-2"></i>
-                        <span class="sidebar-text font-medium text-gray-900">Staff Tools</span>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>staff_daily_checklist.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('staff_daily_checklist') ? 'bg-green-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-green-300 hover:to-green-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Daily Checklist">
-                            <i class="bi bi-check2-square mr-2 text-lg flex-shrink-0 <?php echo isActivePage('staff_daily_checklist') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Daily Checklist</span>
-                        </a>
-                    </li>
-                </ul>
             </div>
         </div>
 
         <?php elseif (function_exists('isStaff') && isStaff()): ?>
         <!-- Staff Sidebar -->
-        <div class="px-4 space-y-4">
-            <!-- Section: Operations -->
-            <div>
-                <h3 class="px-3 text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Operations</h3>
-                <ul class="space-y-0.5">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>staff_dashboard.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('staff_dashboard') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-speedometer2 mr-2 text-lg flex-shrink-0 <?php echo isActivePage('staff_dashboard') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Staff Dashboard
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>properties.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('properties') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-building mr-2 text-lg flex-shrink-0 <?php echo isActivePage('properties') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Properties
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>units.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('units') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-house mr-2 text-lg flex-shrink-0 <?php echo isActivePage('units') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Units
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenants.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('tenants') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-people mr-2 text-lg flex-shrink-0 <?php echo isActivePage('tenants') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Tenants
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>leases.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('leases') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-file-earmark-text mr-2 text-lg flex-shrink-0 <?php echo isActivePage('leases') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Leases
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>transient_lease_process.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-calendar-event mr-2 text-lg flex-shrink-0 <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Transient Lease
-                        </a>
-            </li>
-                    <li>
-                        <a href="parking.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('parking') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-car-front mr-2 text-lg flex-shrink-0 <?php echo isActivePage('parking') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Parking Management
-                        </a>
-            </li>
-                </ul>
+        <div class="px-2 space-y-2">
+            <!-- Quick Access -->
+            <div class="mb-6">
+                <a href="<?php echo SITE_URL; ?>admin/staff_dashboard.php" class="flex items-center px-6 py-2 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('staff_dashboard') ? 'bg-gray-100 text-gray-800 shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-700'; ?>">
+                    <i class="bi bi-speedometer2 mr-3 text-lg"></i>
+                    <span>Staff Dashboard</span>
+                </a>
             </div>
 
-            <!-- Section: Billing -->
-            <div>
-                <h3 class="px-3 text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Billing</h3>
-                <ul class="space-y-0.5">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>invoices.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('invoices') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-receipt mr-2 text-lg flex-shrink-0 <?php echo isActivePage('invoices') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Invoices
-                            <?php echo renderNotificationBadge($notificationCounts['overdue_invoices'], 'danger', 'overdue_invoices'); ?>
+            <!-- Collapsible Sections -->
+            <div class="space-y-1">
+                <!-- Lease Management Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['properties', 'units', 'tenants_management', 'tenant_view', 'leases', 'transient_lease_process', 'transient_management', 'parking']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-building mr-3 text-gray-500"></i>
+                            <span>Lease Management</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/properties.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('properties') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-building mr-3"></i>
+                            <span>Properties</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>payments.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('payments') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-credit-card mr-2 text-lg flex-shrink-0 <?php echo isActivePage('payments') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Payments
-                            <?php echo renderNotificationBadge($notificationCounts['pending_payments'], 'warning', 'pending_payments'); ?>
+                        <a href="<?php echo SITE_URL; ?>admin/units.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('units') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-house mr-3"></i>
+                            <span>Units</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>billing_water.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('billing_water') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-droplet mr-2 text-lg flex-shrink-0 <?php echo isActivePage('billing_water') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Water Billing
+                        <a href="<?php echo SITE_URL; ?>admin/tenants_management.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('tenants_management') || isActivePage('tenant_view')) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-people mr-3"></i>
+                            <span>Tenants</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>payment_submissions.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('payment_submissions') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-clock-history mr-2 text-lg flex-shrink-0 <?php echo isActivePage('payment_submissions') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Payment Submissions
+                        <a href="<?php echo SITE_URL; ?>admin/leases.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('leases') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-file-earmark-text mr-3"></i>
+                            <span>Leases</span>
                         </a>
-            </li>
-                </ul>
-            </div>
-
-            <!-- Section: Support -->
-            <div>
-                <h3 class="px-3 text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Support</h3>
-                <ul class="space-y-0.5">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>maintenance.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('maintenance') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-tools mr-2 text-lg flex-shrink-0 <?php echo isActivePage('maintenance') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Maintenance
-                            <?php echo renderNotificationBadge($notificationCounts['open_maintenance'], 'info', 'open_maintenance'); ?>
+                        <a href="<?php echo SITE_URL; ?>admin/transient_lease_process.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (isActivePage('transient_lease_process') || isActivePage('transient_management')) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-calendar-event mr-3"></i>
+                            <span>Transient Lease</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>contractors.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('contractors') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-people mr-2 text-lg flex-shrink-0 <?php echo isActivePage('contractors') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Contractors
+                        <a href="<?php echo SITE_URL; ?>admin/parking.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('parking') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-car-front mr-3"></i>
+                            <span>Parking</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>lease_termination_requests.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'lease_termination_requests') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-x-circle mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'lease_termination_requests') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Termination Requests
-                            <?php echo renderNotificationBadge($notificationCounts['termination_requests'], 'warning', 'termination_requests'); ?>
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>announcements.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('announcements') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-megaphone mr-2 text-lg flex-shrink-0 <?php echo isActivePage('announcements') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Announcements
-                        </a>
-            </li>
-        </ul>
-            </div>
-            
-            <!-- Staff Tools Section -->
-            <div class="sidebar-section">
-                <div class="sidebar-section-header">
-                    <div class="flex items-center">
-                        <i class="bi bi-person-badge text-green-600 mr-2"></i>
-                        <span class="sidebar-text font-medium text-gray-900">Staff Tools</span>
                     </div>
                 </div>
-                <ul class="sidebar-section-content space-y-0.5 mt-1">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>staff_daily_checklist.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('staff_daily_checklist') ? 'bg-green-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-green-300 hover:to-green-400 hover:text-gray-900 hover:shadow-md'; ?>" title="Daily Checklist">
-                            <i class="bi bi-check2-square mr-2 text-lg flex-shrink-0 <?php echo isActivePage('staff_daily_checklist') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            <span class="sidebar-text transition-all duration-300 whitespace-nowrap">Daily Checklist</span>
+
+                <!-- Billing Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['invoices', 'payments', 'billing_water', 'payment_submissions']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-credit-card mr-3 text-gray-500"></i>
+                            <span>Billing & Payments</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/invoices.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('invoices') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-receipt mr-3"></i>
+                            <span>Invoices</span>
                         </a>
-                    </li>
-                </ul>
+                        <a href="<?php echo SITE_URL; ?>admin/payments.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('payments') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-credit-card mr-3"></i>
+                            <span>Payments</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/billing_water.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('billing_water') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-droplet mr-3"></i>
+                            <span>Water Billing</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/payment_submissions.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('payment_submissions') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-clock-history mr-3"></i>
+                            <span>Payment Submissions</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Support & Maintenance Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['maintenance', 'contractors', 'lease_termination_requests', 'announcements']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-tools mr-3 text-gray-500"></i>
+                            <span>Support & Maintenance</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/maintenance.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('maintenance') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-tools mr-3"></i>
+                            <span>Maintenance</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/contractors.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('contractors') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-people mr-3"></i>
+                            <span>Contractors</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/lease_termination_requests.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo strpos($_SERVER['PHP_SELF'], 'lease_termination_requests') !== false ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-x-circle mr-3"></i>
+                            <span>Termination Requests</span>
+                        </a>
+                        <a href="<?php echo SITE_URL; ?>admin/announcements.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('announcements') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-megaphone mr-3"></i>
+                            <span>Announcements</span>
+                        </a>
+                    </div>
+                </div>
+                
+                <!-- Staff Tools Section -->
+                <div class="sidebar-section" x-data="{ open: <?php echo shouldExpandSection(['staff_daily_checklist']) ? 'true' : 'false'; ?> }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-person-badge mr-3 text-gray-500"></i>
+                            <span>Staff Tools</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>admin/staff_daily_checklist.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('staff_daily_checklist') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-check2-square mr-3"></i>
+                            <span>Daily Checklist</span>
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
 
         <?php elseif (function_exists('isTenant') && isTenant()): ?>
         <!-- Tenant Sidebar -->
-        <div class="px-4 space-y-4">
-            <div>
-                <h3 class="px-3 text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Tenant Portal</h3>
-                <ul class="space-y-0.5">
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_dashboard.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_dashboard') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-speedometer2 mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_dashboard') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Dashboard
+        <div class="px-2 space-y-2">
+            <!-- Quick Access -->
+            <div class="mb-6">
+                <a href="<?php echo SITE_URL; ?>tenant/tenant_dashboard.php" class="flex items-center px-6 py-2 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_dashboard') !== false ? 'bg-gray-100 text-gray-800 shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-700'; ?>">
+                    <i class="bi bi-speedometer2 mr-3 text-lg"></i>
+                    <span>Dashboard</span>
+                </a>
+            </div>
+
+            <!-- Collapsible Sections -->
+            <div class="space-y-1">
+                <!-- My Account Section -->
+                <div class="sidebar-section" x-data="{ open: true }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-person-circle mr-3 text-gray-500"></i>
+                            <span>My Account</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_invoices.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo isActivePage('tenant_invoices') ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-receipt mr-3"></i>
+                            <span>My Invoices</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_invoices.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo isActivePage('tenant_invoices') ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-receipt mr-2 text-lg flex-shrink-0 <?php echo isActivePage('tenant_invoices') ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            My Invoices
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_payments.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_payments') !== false ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-upload mr-3"></i>
+                            <span>Submit Payment Proof</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_payments.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_payments') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-upload mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_payments') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Submit Payment Proof
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_ledger.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_ledger') !== false ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-journal-text mr-3"></i>
+                            <span>Payment History</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_ledger.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_ledger') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-journal-text mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_ledger') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Payment History
+                    </div>
+                </div>
+
+                <!-- Support Section -->
+                <div class="sidebar-section" x-data="{ open: false }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center">
+                            <i class="bi bi-headset mr-3 text-gray-500"></i>
+                            <span>Support & Services</span>
+                        </div>
+                        <i class="bi bi-chevron-down transition-transform" :class="{ 'rotate-180': open }"></i>
+                    </button>
+                    <div x-show="open" x-transition class="mt-1 space-y-1">
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_maintenance.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_maintenance') !== false ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-tools mr-3"></i>
+                            <span>Maintenance Request</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_maintenance.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_maintenance') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-tools mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_maintenance') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Maintenance
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_termination_request.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo (strpos($_SERVER['PHP_SELF'], 'tenant_termination') !== false || strpos($_SERVER['PHP_SELF'], 'tenant_termination_request') !== false) ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-x-circle mr-3"></i>
+                            <span>Lease Termination</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_termination_request.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo (strpos($_SERVER['PHP_SELF'], 'tenant_termination') !== false || strpos($_SERVER['PHP_SELF'], 'tenant_termination_request') !== false) ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-x-circle mr-2 text-lg flex-shrink-0 <?php echo (strpos($_SERVER['PHP_SELF'], 'tenant_termination') !== false || strpos($_SERVER['PHP_SELF'], 'tenant_termination_request') !== false) ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Lease Termination
+                        <a href="<?php echo SITE_URL; ?>tenant/tenant_faq.php" class="flex items-center px-6 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-700 rounded-lg transition-colors <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_faq') !== false ? 'bg-gray-100 text-gray-800 font-medium' : ''; ?>">
+                            <i class="bi bi-question-circle mr-3"></i>
+                            <span>FAQ</span>
                         </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>notifications.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'notifications') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-bell mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'notifications') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Notifications
-                            <?php
-                            // Show unread count badge
-                            if (function_exists('isLoggedIn') && isLoggedIn()) {
-                                try {
-                                    $db = Database::getInstance();
-                                    $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM notifications WHERE user_id = ? AND is_read = 0");
-                                    $stmt->execute([$_SESSION['user_id']]);
-                                    $unreadCount = (int)($stmt->fetch()['cnt'] ?? 0);
-                                    if ($unreadCount > 0) {
-                                        echo '<span class="ml-2 inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium bg-red-100 text-red-800">' . $unreadCount . '</span>';
-                                    }
-                                } catch (Exception $e) {
-                                    // Silent fail
-                                }
-                            }
-                            ?>
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_faq.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_faq') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-question-circle mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_faq') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            FAQ
-                        </a>
-            </li>
-                    <li>
-                        <a href="<?php echo SITE_URL; ?>tenant_debug.php" class="group flex items-center pl-6 pr-3 py-1.5 text-sm font-medium rounded-lg transition-all duration-200 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_debug') !== false ? 'bg-blue-600 text-white shadow-lg' : 'text-black hover:bg-gradient-to-r hover:from-sky-300 hover:to-sky-400 hover:text-gray-900 hover:shadow-md'; ?>">
-                            <i class="bi bi-bug mr-2 text-lg flex-shrink-0 <?php echo strpos($_SERVER['PHP_SELF'], 'tenant_debug') !== false ? 'text-white' : 'text-gray-600 group-hover:text-gray-900'; ?>"></i>
-                            Debug Info
-                        </a>
-            </li>
-        </ul>
+                    </div>
+                </div>
             </div>
         </div>
 
         <?php else: ?>
         <!-- Fallback (not logged in) -->
-        <div class="px-4">
+        <div class="px-3">
             <div class="text-center py-8">
                 <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i class="bi bi-box-arrow-in-right text-2xl text-gray-400"></i>
@@ -523,7 +465,7 @@ $notificationCounts = getNotificationCounts();
                 <a href="<?php echo SITE_URL; ?>login.php" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
                     <i class="bi bi-box-arrow-in-right mr-2"></i>
                     Login
-                        </a>
+                </a>
             </div>
         </div>
         <?php endif; ?>
@@ -532,9 +474,146 @@ $notificationCounts = getNotificationCounts();
 </nav>
 
 <!-- Mobile Sidebar Overlay -->
-<?php if (isLoggedIn()): ?>
+<?php if (function_exists('isLoggedIn') && isLoggedIn()): ?>
 <div class="fixed inset-0 z-30 bg-gray-600 bg-opacity-75 hidden lg:hidden sidebar-overlay" id="sidebarOverlay"></div>
 <?php endif; ?>
 
-<!-- Alpine.js CDN -->
-<script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<!-- Sidebar Search Functionality -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('sidebarSearch');
+    const clearButton = document.getElementById('clearSearch');
+    const searchResults = document.getElementById('searchResults');
+    const searchCount = document.getElementById('searchCount');
+    
+    if (!searchInput) {
+        console.error('Sidebar search input not found');
+        return;
+    }
+    
+    // Wait for Alpine.js to be ready
+    function waitForAlpine() {
+        return new Promise((resolve) => {
+            if (window.Alpine) {
+                resolve();
+            } else {
+                setTimeout(() => waitForAlpine().then(resolve), 100);
+            }
+        });
+    }
+    
+    function performSearch(searchTerm) {
+        const sidebarLinks = document.querySelectorAll('.sidebar a[href]');
+        const matchedSections = new Set();
+        let matchCount = 0;
+        
+        if (searchTerm === '') {
+            // Show all links and sections
+            sidebarLinks.forEach(link => {
+                link.style.display = 'flex';
+            });
+            document.querySelectorAll('.sidebar-section').forEach(section => {
+                section.style.display = 'block';
+            });
+            
+            // Hide search results
+            if (searchResults) searchResults.classList.add('hidden');
+            if (clearButton) clearButton.classList.add('hidden');
+            return;
+        }
+        
+        sidebarLinks.forEach(link => {
+            const linkText = link.textContent.toLowerCase();
+            const parentSection = link.closest('.sidebar-section');
+            
+            if (linkText.includes(searchTerm)) {
+                link.style.display = 'flex';
+                matchCount++;
+                if (parentSection) {
+                    matchedSections.add(parentSection);
+                    parentSection.style.display = 'block';
+                    
+                    // Auto-expand sections with matching results
+                    waitForAlpine().then(() => {
+                        const toggleButton = parentSection.querySelector('button[\\@click]');
+                        if (toggleButton && window.Alpine) {
+                            try {
+                                const alpineData = Alpine.$data(toggleButton);
+                                if (alpineData && typeof alpineData.open !== 'undefined') {
+                                    alpineData.open = true;
+                                }
+                            } catch (e) {
+                                console.log('Could not expand section:', e);
+                            }
+                        }
+                    });
+                }
+            } else {
+                link.style.display = 'none';
+            }
+        });
+        
+        // Hide sections with no visible links
+        document.querySelectorAll('.sidebar-section').forEach(section => {
+            if (!matchedSections.has(section)) {
+                const visibleLinks = section.querySelectorAll('a[href]:not([style*="display: none"])');
+                if (visibleLinks.length === 0) {
+                    section.style.display = 'none';
+                }
+            }
+        });
+        
+        // Update search results display
+        if (searchResults && searchCount) {
+            searchCount.textContent = matchCount;
+            if (matchCount > 0) {
+                searchResults.classList.remove('hidden');
+            } else {
+                searchResults.classList.add('hidden');
+            }
+        }
+        
+        // Show/hide clear button
+        if (clearButton) {
+            if (searchTerm.length > 0) {
+                clearButton.classList.remove('hidden');
+            } else {
+                clearButton.classList.add('hidden');
+            }
+        }
+    }
+    
+    searchInput.addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase().trim();
+        performSearch(searchTerm);
+    });
+    
+    // Clear search functionality
+    if (clearButton) {
+        clearButton.addEventListener('click', function() {
+            searchInput.value = '';
+            performSearch('');
+            searchInput.focus();
+        });
+    }
+    
+    // Clear search on escape
+    searchInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            this.value = '';
+            performSearch('');
+        }
+    });
+    
+    // Add search placeholder animation
+    searchInput.addEventListener('focus', function() {
+        this.placeholder = 'Type to search...';
+    });
+    
+    searchInput.addEventListener('blur', function() {
+        if (this.value === '') {
+            this.placeholder = 'Search menu...';
+        }
+    });
+});
+</script>

@@ -698,7 +698,7 @@ function requireAdmin()
         // Route users back to their respective dashboards
         if (!headers_sent()) {
             if (isTenant()) {
-                header('Location: ' . SITE_URL . 'tenant_dashboard.php');
+                header('Location: ' . SITE_URL . 'tenant/tenant_dashboard.php');
             } else {
                 header('Location: ' . SITE_URL . 'login.php');
             }
@@ -714,7 +714,7 @@ function requireTenant()
 {
     requireAuth();
     if (!isTenant()) {
-        header('Location: ' . SITE_URL . 'tenant_dashboard.php');
+        header('Location: ' . SITE_URL . 'tenant/tenant_dashboard.php');
         exit;
     }
 }
@@ -736,9 +736,9 @@ function requireStaff()
     if (!isStaff()) {
         // If logged in but not staff, route to their respective dashboards
         if (isAdmin()) {
-            header('Location: ' . SITE_URL . 'admin_dashboard.php');
+            header('Location: ' . SITE_URL . 'admin/admin_dashboard.php');
         } elseif (isTenant()) {
-            header('Location: ' . SITE_URL . 'tenant_dashboard.php');
+            header('Location: ' . SITE_URL . 'tenant/tenant_dashboard.php');
         } else {
             header('Location: ' . SITE_URL . 'login.php');
         }
@@ -960,18 +960,53 @@ function handleFileUpload($file, $directory, $allowedExtensions = ALLOWED_EXTENS
 }
 
 /**
- * Calculate water consumption and cost
+ * Calculate water consumption and cost with consistent formula
+ * Formula: (current reading - previous reading) * rate per cubic meter
  */
 function calculateWaterConsumption($currentReading, $lastReading)
 {
     $consumption = max(0, $currentReading - $lastReading);
-    $rate = getEffectiveWaterRate();
+    $rate = getEffectiveWaterRate(); // Always get from settings for consistency
     $cost = $consumption * $rate;
     
     return [
         'consumption' => $consumption,
         'rate' => $rate,
         'cost' => $cost
+    ];
+}
+
+/**
+ * Calculate water bill with penalty if overdue
+ * Formula: (current reading - previous reading) * rate + 5% penalty if overdue
+ */
+function calculateWaterBillWithPenalty($currentReading, $previousReading, $dueDate = null)
+{
+    // Calculate base water charge
+    $consumption = max(0, $currentReading - $previousReading);
+    $rate = getEffectiveWaterRate();
+    $waterCharge = $consumption * $rate;
+    
+    // Calculate penalty if overdue
+    $penaltyAmount = 0;
+    if ($dueDate !== null) {
+        $today = new DateTime();
+        $dueDateTime = new DateTime($dueDate);
+        
+        if ($today > $dueDateTime) {
+            $penaltyAmount = round($waterCharge * 0.05, 2); // 5% penalty
+        }
+    }
+    
+    $totalAmount = $waterCharge + $penaltyAmount;
+    
+    return [
+        'consumption' => $consumption,
+        'rate' => $rate,
+        'water_charge' => $waterCharge,
+        'penalty_amount' => $penaltyAmount,
+        'total_amount' => $totalAmount,
+        'is_overdue' => $penaltyAmount > 0
     ];
 }
 
@@ -1001,17 +1036,49 @@ function updateWaterBillWithReading($leaseId, $consumption, $waterCharge, $readi
             throw new Exception('No water bill found for this month');
         }
         
-        // Update invoice
-        $newTotal = $waterCharge;
-        $newBalance = $newTotal - $invoice['total_due'] + $invoice['balance_due'];
+        // Check if bill is overdue and calculate penalty
+        $penaltyAmount = 0;
+        $invoiceDetails = $db->fetch("SELECT due_date FROM invoices WHERE id = ?", [$invoice['id']]);
+        $dueDate = new DateTime($invoiceDetails['due_date']);
+        $today = new DateTime();
         
+        if ($today > $dueDate) {
+            $penaltyAmount = round($waterCharge * 0.05, 2); // 5% penalty on water charge only
+            
+            // Check if penalty already exists to avoid duplicates
+            $existingPenalty = $db->fetch("
+                SELECT COUNT(*) as penalty_count 
+                FROM invoice_items 
+                WHERE invoice_id = ? AND kind = 'penalty'
+            ", [$invoice['id']]);
+            
+            if ((int)$existingPenalty['penalty_count'] === 0) {
+                // Add penalty item
+                $db->query("
+                    INSERT INTO invoice_items (invoice_id, kind, description, qty, unit_price, total, created_at)
+                    VALUES (?, 'penalty', ?, 1, ?, ?, NOW())
+                ", [
+                    $invoice['id'],
+                    'Late Payment Penalty (5%) - Water Bill',
+                    $penaltyAmount,
+                    $penaltyAmount
+                ]);
+                
+                // Update invoice penalty amount
+                $db->query("
+                    UPDATE invoices 
+                    SET penalty_amount = COALESCE(penalty_amount, 0) + ?, is_overdue = 1
+                    WHERE id = ?
+                ", [$penaltyAmount, $invoice['id']]);
+            }
+        }
+        
+        // Update invoice totals (will be recalculated after penalty is added)
         $db->query("
             UPDATE invoices 
-            SET total_due = ?, balance_due = ?, notes = ?, updated_at = NOW()
+            SET notes = ?, updated_at = NOW()
             WHERE id = ?
         ", [
-            $newTotal,
-            $newBalance,
             'Water Consumption - ' . date('F Y', strtotime($readingDate)),
             $invoice['id']
         ]);
@@ -1027,6 +1094,23 @@ function updateWaterBillWithReading($leaseId, $consumption, $waterCharge, $readi
             'Water Consumption - ' . date('F Y', strtotime($readingDate)),
             $invoice['id']
         ]);
+        
+        // Recalculate invoice totals from all items
+        $totalFromItems = $db->fetch("
+            SELECT SUM(total) as total_amount 
+            FROM invoice_items 
+            WHERE invoice_id = ?
+        ", [$invoice['id']]);
+        
+        $newTotal = (float)($totalFromItems['total_amount'] ?? 0);
+        $newBalance = $newTotal - $invoice['total_due'] + $invoice['balance_due'];
+        
+        // Update invoice with recalculated totals
+        $db->query("
+            UPDATE invoices 
+            SET total_due = ?, balance_due = ?
+            WHERE id = ?
+        ", [$newTotal, $newBalance, $invoice['id']]);
         
         // Update ledger entry
         $db->query("
@@ -1083,11 +1167,15 @@ function generateInvoiceNumber($type = 'rent')
         'MOVE_IN' => 'MOVEIN',
         'P' => 'PENALTY',
         'PENALTY' => 'PENALTY',
+        'MAINTENANCE' => 'MAINTENANCE',
         'MANUAL' => 'MANUAL',
         'A' => 'ADVANCE',
         'ADVANCE' => 'ADVANCE',
         'D' => 'DEPOSIT',
-        'DEPOSIT' => 'DEPOSIT'
+        'DEPOSIT' => 'DEPOSIT',
+        'C' => 'CUSA',
+        'CUSA' => 'CUSA',
+        'PARKING' => 'PARKING'
     ];
     
     $normalizedType = $typeMapping[$type] ?? $type;
@@ -1575,11 +1663,16 @@ function notifyAudience($target, $title, $body, $alsoEmail = true)
  */
 function getSetting($key, $default = null)
 {
-    static $cache = [];
+    global $settingsCache;
+    
+    if (!isset($settingsCache)) {
+        $settingsCache = [];
+    }
+    
     static $tableChecked = false;
     
-    if (array_key_exists($key, $cache)) {
-        return $cache[$key];
+    if (array_key_exists($key, $settingsCache)) {
+        return $settingsCache[$key];
     }
     try {
         $db = Database::getInstance();
@@ -1603,8 +1696,8 @@ function getSetting($key, $default = null)
         
         $row = $db->fetch("SELECT setting_value FROM system_settings WHERE setting_key = ? LIMIT 1", [$key]);
         if ($row && isset($row['setting_value'])) {
-            $cache[$key] = $row['setting_value'];
-            return $cache[$key];
+            $settingsCache[$key] = $row['setting_value'];
+            return $settingsCache[$key];
         }
     } catch (Exception $e) {
         // fall through to default
@@ -1625,13 +1718,36 @@ function setSetting($key, $value, $description = null)
             VALUES (?, ?, ?)
             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), description = COALESCE(VALUES(description), description), updated_at = NOW()
         ", [$key, (string)$value, $description]);
+        
+        // Clear the cache for this key by calling getSetting with a special parameter
+        clearSettingCache($key);
+        
+        return (string)$value;
     } catch (Exception $e) {
         error_log("setSetting error for key={$key}: " . $e->getMessage());
         return false;
     }
-    // refresh local cache for this key
-    $val = getSetting($key, $value);
-    return $val;
+}
+
+/**
+ * Clear the cache for a specific setting key
+ */
+function clearSettingCache($key = null)
+{
+    // Use a global cache variable that both functions can access
+    global $settingsCache;
+    
+    if (!isset($settingsCache)) {
+        $settingsCache = [];
+    }
+    
+    if ($key === null) {
+        // Clear entire cache
+        $settingsCache = [];
+    } else {
+        // Clear specific key
+        unset($settingsCache[$key]);
+    }
 }
 
 /**
@@ -3104,4 +3220,82 @@ function updateParkingOnInvoiceCancellation($leaseId, $invoiceType = 'parking')
         return false;
     }
 }
+
+/**
+ * Get invoice type badge with consistent colors and icons
+ */
+function getInvoiceTypeBadge($invoiceType, $showIcon = true, $size = 'sm') {
+    $typeConfig = [
+        'rent' => [
+            'color' => 'blue',
+            'icon' => 'house',
+            'label' => 'Rent'
+        ],
+        'water' => [
+            'color' => 'cyan',
+            'icon' => 'droplet',
+            'label' => 'Water'
+        ],
+        'advance' => [
+            'color' => 'green',
+            'icon' => 'calendar-check',
+            'label' => 'Advance'
+        ],
+        'deposit' => [
+            'color' => 'yellow',
+            'icon' => 'shield-check',
+            'label' => 'Deposit'
+        ],
+        'cusa' => [
+            'color' => 'orange',
+            'icon' => 'building',
+            'label' => 'CUSA'
+        ],
+        'parking' => [
+            'color' => 'purple',
+            'icon' => 'car-front',
+            'label' => 'Parking'
+        ],
+        'maintenance' => [
+            'color' => 'gray',
+            'icon' => 'tools',
+            'label' => 'Maintenance'
+        ],
+        'penalty' => [
+            'color' => 'red',
+            'icon' => 'exclamation-triangle',
+            'label' => 'Penalty'
+        ],
+        'other' => [
+            'color' => 'indigo',
+            'icon' => 'tag',
+            'label' => 'Other'
+        ]
+    ];
+    
+    $config = $typeConfig[$invoiceType] ?? $typeConfig['other'];
+    $config['label'] = $config['label'] ?? ucfirst($invoiceType);
+    
+    $sizeClasses = [
+        'xs' => 'px-1 py-0.5 text-xs',
+        'sm' => 'px-1.5 py-0.5 text-xs',
+        'md' => 'px-2 py-1 text-sm',
+        'lg' => 'px-3 py-1.5 text-base'
+    ];
+    
+    $sizeClass = $sizeClasses[$size] ?? $sizeClasses['sm'];
+    
+    $iconHtml = $showIcon ? '<i class="bi bi-' . $config['icon'] . ' mr-1 text-xs"></i>' : '';
+    
+    return sprintf(
+        '<span class="inline-flex items-center %s rounded-full font-medium bg-%s-100 text-%s-800 border border-%s-200">%s%s</span>',
+        $sizeClass,
+        $config['color'],
+        $config['color'],
+        $config['color'],
+        $iconHtml,
+        htmlspecialchars($config['label'])
+    );
+}
+
 ?>

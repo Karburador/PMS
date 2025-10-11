@@ -6,7 +6,7 @@
                 <div class="container mx-auto px-6">
                     <div class="text-center">
                         <span class="text-sm text-gray-500">
-                            &copy; <?php echo date('Y'); ?> PMS(Lease). A Thesis Requirement for BSCS, Arellano University. | Version <?php echo SITE_VERSION; ?>
+                        &copy; <?php echo date('Y'); ?> PMS(eLeaseHub). All rights reserved.
                         </span>
                     </div>
                 </div>
@@ -73,16 +73,30 @@
             }
         });
         
-        // Initialize Bootstrap tooltips and popovers
+        // Initialize Bootstrap tooltips, popovers, and dropdowns
         document.addEventListener('DOMContentLoaded', function() {
+            // Initialize tooltips
             var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
             var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
                 return new bootstrap.Tooltip(tooltipTriggerEl);
             });
             
+            // Initialize popovers
             var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
             var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
                 return new bootstrap.Popover(popoverTriggerEl);
+            });
+            
+            // Initialize dropdowns
+            var dropdownTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="dropdown"]'));
+            var dropdownList = dropdownTriggerList.map(function (dropdownTriggerEl) {
+                return new bootstrap.Dropdown(dropdownTriggerEl);
+            });
+            
+            console.log('Bootstrap components initialized:', {
+                tooltips: tooltipList.length,
+                popovers: popoverList.length,
+                dropdowns: dropdownList.length
             });
         });
     </script>

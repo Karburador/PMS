@@ -4,7 +4,7 @@
  * Provides real-time notification counts for sidebar badges
  */
 
-require_once __DIR__ . '/../../config/config.php';
+// Don't include config.php here as it's already included by the calling file
 
 /**
  * Get all notification counts for the current user

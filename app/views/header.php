@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -59,6 +59,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/moment.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-moment@1.0.0"></script>
+    
+    <!-- Alpine.js CDN -->
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     
     <!-- Custom Styles -->
     <style>
@@ -237,13 +240,13 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                     
                     <!-- Logo -->
                     <div class="flex-shrink-0 flex items-center">
-                        <a href="<?php echo SITE_URL; ?>" class="flex items-center space-x-3">
+                        <a href="/PMS/" class="flex items-center space-x-3">
                             <div class="w-10 h-10 bg-gradient-to-r from-primary-600 to-primary-800 rounded-lg flex items-center justify-center">
                                 <i class="bi bi-building text-white text-xl"></i>
                             </div>
                             <div class="hidden sm:block">
                                 <h1 class="text-xl font-bold text-gray-900">PMS</h1>
-                                <p class="text-xs text-gray-500">Property Management</p>
+                                <p class="text-xs text-gray-500">Property Management System (eLeaseHub)</p>
                             </div>
                         </a>
                     </div>
@@ -284,7 +287,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                                     </div>
                                 <?php else: ?>
                                     <?php foreach ($recentNotifications as $n): ?>
-                                        <a href="<?php echo SITE_URL; ?>notifications.php" 
+                                        <a href="/PMS/notifications.php" 
                                            class="block px-4 py-3 hover:bg-gray-50 border-b border-gray-100 notification-link <?php echo empty($n['is_read']) ? 'bg-blue-50' : ''; ?>"
                                            data-notification-id="<?php echo (int)($n['id'] ?? 0); ?>">
                                             <div class="flex items-start space-x-3">
@@ -308,7 +311,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                                 <?php endif; ?>
                             </div>
                             <div class="px-4 py-3 border-t border-gray-200">
-                                <a href="<?php echo SITE_URL; ?>notifications.php" class="block text-center text-primary-600 hover:text-primary-800 font-medium">
+                                <a href="/PMS/notifications.php" class="block text-center text-primary-600 hover:text-primary-800 font-medium">
                                     View all notifications
                                 </a>
                             </div>
@@ -358,15 +361,15 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                                 <a href="<?php 
                                     $userRole = $_SESSION['user_role'] ?? 'user';
                                     if ($userRole === 'tenant') {
-                                        echo SITE_URL . 'tenant_profile.php';
+                                        echo '/PMS/tenant/tenant_profile.php';
                                     } else {
-                                        echo SITE_URL . 'profile.php';
+                                        echo '/PMS/profile.php';
                                     }
                                 ?>" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                                     <i class="bi bi-person mr-3 text-gray-400"></i>
                                     Profile
                                 </a>
-                                <a href="<?php echo SITE_URL; ?>logout.php" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                <a href="/PMS/logout.php" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
                                     <i class="bi bi-box-arrow-right mr-3 text-gray-400"></i>
                                     Logout
                                 </a>
@@ -375,7 +378,7 @@ if (function_exists('isLoggedIn') && isLoggedIn()) {
                     </div>
                     <?php else: ?>
                     <!-- Login Link -->
-                    <a href="<?php echo SITE_URL; ?>login.php" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                    <a href="/PMS/login.php" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
                         <i class="bi bi-box-arrow-in-right mr-2"></i>
                         Login
                     </a>

@@ -631,7 +631,7 @@ function sendReceiptEmail($receiptId, $email = null)
                                 <span style="background:#f59e0b;color:white;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-right:10px;font-size:14px;">📋</span>
                                 Reference Information
                             </h4>
-                            <p style="color:#92400e;font-size:15px;margin:0;font-weight:500;"><strong>Reference Number:</strong> <span style="font-family:\'Monaco\',\'Consolas\',monospace;background:#fef3c7;padding:4px 8px;border-radius:4px;">' . htmlspecialchars($receipt['reference_number']) . '</span></p>
+                            <p style="color:#92400e;font-size:15px;margin:0;font-weight:500;"><strong>OR Number:</strong> <span style="font-family:\'Monaco\',\'Consolas\',monospace;background:#fef3c7;padding:4px 8px;border-radius:4px;">' . htmlspecialchars($receipt['reference_number']) . '</span></p>
                         </div>';
         }
         
@@ -714,7 +714,7 @@ function sendReceiptEmail($receiptId, $email = null)
         
         if ($receipt['reference_number']) {
             $textReceipt .= "📋 REFERENCE INFORMATION:\n";
-            $textReceipt .= "Reference Number: " . $receipt['reference_number'] . "\n\n";
+            $textReceipt .= "OR Number: " . $receipt['reference_number'] . "\n\n";
         }
         
         if ($receipt['notes']) {

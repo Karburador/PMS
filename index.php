@@ -6,7 +6,7 @@
 
 require_once __DIR__ . '/config/config.php';
 
-$pageTitle = 'PMS(Lease) - Property Management System';
+$pageTitle = 'PMS(eLeaseHub) - Property Management System';
 ?>
 
 <!DOCTYPE html>
@@ -354,7 +354,7 @@ $pageTitle = 'PMS(Lease) - Property Management System';
                         <a class="nav-link" href="#contact">Contact</a>
                     </li>
                     <li class="nav-item">
-                        <a class="btn btn-primary ms-2" href="app/controllers/login.php">
+                        <a class="btn btn-primary ms-2" href="login.php">
                             <i class="bi bi-box-arrow-in-right me-1"></i>Login
                         </a>
                     </li>
@@ -377,7 +377,7 @@ $pageTitle = 'PMS(Lease) - Property Management System';
                         From tenant management to financial tracking, we've got you covered.
                     </p>
                     <div class="hero-buttons">
-                        <a href="app/controllers/login.php" class="btn btn-light btn-hero">
+                        <a href="login.php" class="btn btn-light btn-hero">
                             <i class="bi bi-rocket-takeoff me-2"></i>Get Started
                         </a>
                         <a href="#features" class="btn btn-outline-light btn-hero">

@@ -353,7 +353,7 @@ function generateReceiptEmailTemplate($payment, $items)
                     <p><strong>Payment Method:</strong> ' . $paymentMethod . '</p>';
     
     if ($payment['reference_no']) {
-        $html .= '<p><strong>Reference No:</strong> ' . htmlspecialchars($payment['reference_no']) . '</p>';
+        $html .= '<p><strong>OR Number:</strong> ' . htmlspecialchars($payment['reference_no']) . '</p>';
     }
     
     $html .= '<p><strong>Payment Date:</strong> ' . date('M d, Y', strtotime($payment['paid_at'])) . '</p>';
@@ -406,7 +406,7 @@ function generateReceiptEmailTemplate($payment, $items)
                         <p><strong>Payment Method:</strong> ' . $paymentMethod . '</p>';
     
     if ($payment['reference_no']) {
-        $html .= '<p><strong>Reference Number:</strong> ' . htmlspecialchars($payment['reference_no']) . '</p>';
+        $html .= '<p><strong>OR Number:</strong> ' . htmlspecialchars($payment['reference_no']) . '</p>';
     }
     
     $html .= '</div>
@@ -762,17 +762,11 @@ function sendPaymentReceiptEmail($paymentId, $email = null)
         return ['success' => false, 'error' => 'No email address available'];
     }
     
-    // Send email using existing mail function
+    // Send email using the proper sendEmail function with SMTP support
     $subject = 'Payment Acknowledgement Receipt - ' . ($payment['receipt_number'] ?? 'AR-' . $payment['id']);
-    $message = $html;
+    $text = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $html));
     
-    // Use the existing mail configuration
-    $headers = "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "From: " . MAIL_FROM_NAME . " <" . MAIL_FROM_ADDRESS . ">\r\n";
-    $headers .= "Reply-To: " . MAIL_FROM_ADDRESS . "\r\n";
-    
-    if (mail($recipientEmail, $subject, $message, $headers)) {
+    if (sendEmail($recipientEmail, $subject, $html, $text)) {
         return ['success' => true, 'message' => 'Receipt email sent successfully'];
     } else {
         return ['success' => false, 'error' => 'Failed to send email'];
@@ -809,18 +803,188 @@ function sendInvoiceEmail($invoiceId, $email = null)
         return ['success' => false, 'error' => 'No email address available'];
     }
     
-    // Send email using existing mail function
+    // Send email using the proper sendEmail function with SMTP support
     $subject = 'Invoice - ' . $invoice['invoice_no'];
-    $message = $html;
+    $text = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $html));
     
-    // Use the existing mail configuration
-    $headers = "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "From: " . MAIL_FROM_NAME . " <" . MAIL_FROM_ADDRESS . ">\r\n";
-    $headers .= "Reply-To: " . MAIL_FROM_ADDRESS . "\r\n";
-    
-    if (mail($recipientEmail, $subject, $message, $headers)) {
+    if (sendEmail($recipientEmail, $subject, $html, $text)) {
         return ['success' => true, 'message' => 'Invoice email sent successfully'];
+    } else {
+        return ['success' => false, 'error' => 'Failed to send email'];
+    }
+}
+
+/**
+ * Generate tenant welcome email HTML
+ */
+function generateTenantWelcomeEmailHtml($tenantId, $password = null)
+{
+    $db = Database::getInstance();
+    
+    // Get tenant details
+    $tenant = $db->fetch("
+        SELECT 
+            t.*,
+            u.name,
+            u.email,
+            u.phone,
+            u.created_at as account_created_at
+        FROM tenants t
+        JOIN users u ON t.user_id = u.id
+        WHERE t.id = ?
+    ", [$tenantId]);
+    
+    if (!$tenant) {
+        return false;
+    }
+    
+    // Build URLs that work in any environment (localhost, web server, subdomain, etc.)
+    $baseUrl = rtrim(SITE_URL, '/');
+    $loginUrl = $baseUrl . '/login.php';
+    // Dashboard URL should also go to login first, not directly to dashboard
+    $dashboardUrl = $baseUrl . '/login.php';
+    
+    // Debug: Log the URLs being generated
+    error_log('SITE_URL: ' . SITE_URL);
+    error_log('Base URL: ' . $baseUrl);
+    error_log('Login URL: ' . $loginUrl);
+    error_log('Dashboard URL: ' . $dashboardUrl);
+    
+    $html = '
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Welcome to ' . htmlspecialchars(SITE_NAME) . '</title>
+        <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f4f4f4; }
+            .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; padding: 20px; }
+            .header { background-color: #2e59d9; color: white; padding: 20px; text-align: center; }
+            .content { padding: 20px; }
+            .credentials { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; margin: 20px 0; }
+            .button { display: inline-block; background-color: white; color: #2e59d9; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 10px 5px; border: 2px solid #2e59d9; }
+            .footer { background-color: #f8f9fa; padding: 15px; text-align: center; font-size: 12px; color: #666; }
+            .highlight { background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 3px; padding: 10px; margin: 15px 0; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>Welcome to ' . htmlspecialchars(SITE_NAME) . '</h1>
+                <p>Your tenant account has been successfully created!</p>
+            </div>
+            
+            <div class="content">
+                <h2>Dear ' . htmlspecialchars($tenant['name']) . ',</h2>
+                
+                <p>Welcome to our property management system! Your tenant account has been successfully created and you can now access your personal dashboard.</p>
+                
+                <div class="credentials">
+                    <h3>Your Account Information</h3>
+                    <p><strong>Email:</strong> ' . htmlspecialchars($tenant['email']) . '</p>
+                    <p><strong>Phone:</strong> ' . htmlspecialchars($tenant['phone']) . '</p>
+                    <p><strong>Account Created:</strong> ' . date('F j, Y \a\t g:i A', strtotime($tenant['account_created_at'])) . '</p>';
+    
+    if ($password) {
+        $html .= '
+                    <div class="highlight">
+                        <p><strong>Temporary Password:</strong> ' . htmlspecialchars($password) . '</p>
+                        <p><em>Please change this password after your first login for security purposes.</em></p>
+                    </div>';
+    }
+    
+    $html .= '
+                </div>
+                
+                <h3>What You Can Do:</h3>
+                <ul>
+                    <li>View your lease information</li>
+                    <li>Check your payment history</li>
+                    <li>Submit maintenance requests</li>
+                    <li>View invoices and receipts</li>
+                    <li>Update your profile information</li>
+                </ul>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="' . $loginUrl . '" class="button">Login to Your Account</a>
+                    <a href="' . $dashboardUrl . '" class="button">Access Your Dashboard</a>
+                </div>
+                
+                <!-- Debug URLs (remove in production) -->
+                <div style="background: #f0f0f0; padding: 10px; margin: 20px 0; font-size: 12px;">
+                    <strong>Debug URLs:</strong><br>
+                    SITE_URL: ' . htmlspecialchars(SITE_URL) . '<br>
+                    Base URL: ' . htmlspecialchars($baseUrl) . '<br>
+                    Login URL: ' . htmlspecialchars($loginUrl) . '<br>
+                    Dashboard URL: ' . htmlspecialchars($dashboardUrl) . '<br>
+                    Server: ' . htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'unknown') . '<br>
+                    Protocol: ' . htmlspecialchars((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '
+                </div>
+                
+                <div class="highlight">
+                    <h4>Important Security Notes:</h4>
+                    <ul>
+                        <li>Keep your login credentials secure and confidential</li>
+                        <li>Change your password regularly</li>
+                        <li>Log out from shared or public computers</li>
+                        <li>Contact us immediately if you notice any suspicious activity</li>
+                    </ul>
+                </div>
+                
+                <p>If you have any questions or need assistance, please don\'t hesitate to contact our property management team.</p>
+                
+                <p>Thank you for choosing us as your property management provider!</p>
+                
+                <p>Best regards,<br>
+                <strong>' . htmlspecialchars(SITE_NAME) . ' Team</strong></p>
+            </div>
+            
+            <div class="footer">
+                <p>This is an automated message. Please do not reply to this email.</p>
+                <p>© ' . date('Y') . ' ' . htmlspecialchars(SITE_NAME) . '. All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>';
+    
+    return $html;
+}
+
+/**
+ * Send tenant welcome email
+ */
+function sendTenantWelcomeEmail($tenantId, $password = null)
+{
+    $html = generateTenantWelcomeEmailHtml($tenantId, $password);
+    if (!$html) {
+        return ['success' => false, 'error' => 'Failed to generate welcome email HTML'];
+    }
+    
+    // Get tenant details
+    $db = Database::getInstance();
+    $tenant = $db->fetch("
+        SELECT u.email, u.name
+        FROM tenants t
+        JOIN users u ON t.user_id = u.id
+        WHERE t.id = ?
+    ", [$tenantId]);
+    
+    if (!$tenant) {
+        return ['success' => false, 'error' => 'Tenant not found'];
+    }
+    
+    $recipientEmail = $tenant['email'];
+    if (empty($recipientEmail)) {
+        return ['success' => false, 'error' => 'No email address available'];
+    }
+    
+    // Send email using the proper sendEmail function with SMTP support
+    $subject = 'Welcome to ' . SITE_NAME . ' - Your Account is Ready!';
+    $text = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $html));
+    
+    if (sendEmail($recipientEmail, $subject, $html, $text)) {
+        return ['success' => true, 'message' => 'Welcome email sent successfully'];
     } else {
         return ['success' => false, 'error' => 'Failed to send email'];
     }

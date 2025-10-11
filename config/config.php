@@ -24,10 +24,11 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // Database settings
-define('DB_HOST', '192.168.1.199');
+
+define('DB_HOST', 'tester.mysql.database.azure.com');
 define('DB_NAME', 'elease_db');
-define('DB_USER', 'patrick');
-define('DB_PASS', 'Log1n2srv@');
+define('DB_USER', 'Testings');
+define('DB_PASS', 'Karburador@2025');
 define('DB_CHARSET', 'utf8mb4');
 
 // Application settings
@@ -35,15 +36,24 @@ define('DB_CHARSET', 'utf8mb4');
 $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 
-// Check if we're in a subdirectory (like /PMS/)
-$path = dirname($_SERVER['SCRIPT_NAME']);
-if ($path !== '/' && $path !== '\\' && $path !== '.') {
-    define('SITE_URL', $protocol . '://' . $host . $path . '/');
+// Check if we're in a subdirectory (like /PMS/) - improved detection
+$path = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+if ($path !== '/' && $path !== '\\' && $path !== '.' && $path !== '') {
+    // Remove admin and api subdirectories if present
+    $path = str_replace(['/admin', '/api'], '', $path);
+    // Ensure path starts with / and ends with /
+    $path = '/' . trim($path, '/') . '/';
+    define('SITE_URL', $protocol . '://' . $host . $path);
 } else {
-    define('SITE_URL', $protocol . '://' . $host . '/PMS/');
+    // Default to /PMS/ for localhost, or root for production
+    if ($host === 'localhost' || strpos($host, '127.0.0.1') === 0) {
+        define('SITE_URL', $protocol . '://' . $host . '/PMS/');
+    } else {
+        define('SITE_URL', $protocol . '://' . $host . '/');
+    }
 }
-define('SITE_NAME', 'PMS(Lease)');
-define('SITE_ADDRESS', 'Property Management System(Lease)');
+define('SITE_NAME', 'PMS(eLeaseHub)');
+define('SITE_ADDRESS', 'Property Management System(eLeaseHub)');
 define('SITE_EMAIL', 'pmslease@gmail.com');
 define('SITE_PHONE', '+63 9161951432');
 define('SITE_VERSION', '1.0.0');

@@ -1,28 +1,22 @@
 # Apache Configuration for PMS
-# Simple URL routing without redirect loops
-
-# Enable rewrite engine
 RewriteEngine On
 
-# Enable rewrite logging for debugging (remove in production)
-# RewriteLog /var/log/apache2/rewrite.log
-# RewriteLogLevel 3
+# Security - Block access to sensitive files
+<Files "config.php">
+    Require all denied
+</Files>
 
-# Redirect root requests directly to landing page
-RewriteRule ^$ landing.php [L]
+<Files "database.php">
+    Require all denied
+</Files>
 
-# Handle admin/ paths - redirect to controllers
-RewriteRule ^admin/([^/]+)\.php$ app/controllers/$1.php [L]
-
-# Handle tenant/ paths - redirect to controllers
-RewriteRule ^tenant/([^/]+)\.php$ app/controllers/$1.php [L]
-
-# Handle PHP requests - only if file doesn't exist in root
+# URL Routing
+RewriteRule ^$ index.php [L]
+RewriteRule ^admin/([^/]+)\.php$ admin/$1.php [L]
+RewriteRule ^tenant/([^/]+)\.php$ tenant/$1.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^([^/]+)\.php$ app/controllers/$1.php [L]
+RewriteRule ^([^/]+)\.php$ $1.php [L]
 
-# Handle static assets
+# Static Assets
 RewriteRule ^assets/(.*)$ public/assets/$1 [L]
-
-# Handle uploads
 RewriteRule ^uploads/(.*)$ uploads/$1 [L]

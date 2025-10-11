@@ -19,7 +19,13 @@ class Database
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . DB_CHARSET
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . DB_CHARSET,
+                // Performance optimizations
+                PDO::ATTR_TIMEOUT => 5, // 5 second timeout
+                PDO::MYSQL_ATTR_COMPRESS => true, // Enable compression
+                PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true, // Buffer results
+                PDO::MYSQL_ATTR_LOCAL_INFILE => false, // Disable local file loading
+                PDO::ATTR_PERSISTENT => false // Disable persistent connections for now
             ];
             
             $this->pdo = new PDO($dsn, DB_USER, DB_PASS, $options);

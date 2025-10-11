@@ -64,6 +64,19 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
         $securityDeposit = $monthlyRent * 2; // 2 months security deposit
         $cusaAmount = 1000; // Fixed CUSA amount
         $waterAmount = 0;
+        $parkingAmount = 0;
+        
+        // Get parking assignment for this lease
+        $parkingAssignment = $db->fetch("
+            SELECT pa.*, ps.type as parking_type, ps.code as parking_code
+            FROM parking_assignments pa
+            JOIN parking_spaces ps ON pa.parking_space_id = ps.id
+            WHERE pa.lease_id = ? AND pa.status = 'active'
+        ", [$leaseId]);
+        
+        if ($parkingAssignment) {
+            $parkingAmount = $parkingAssignment['monthly_fee'];
+        }
         
         // Calculate initial water bill if reading is provided (skip for transient leases)
         if ($initialWaterReading > 0 && $lease['initial_water_reading'] > 0 && 
@@ -80,8 +93,7 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
         // Create separate Advance Payment Invoice
         if ($advanceRent > 0) {
             $advanceInvoiceNo = generateInvoiceNumber('advance');
-            // Calculate due date (3 days after move-in)
-            $dueDate = date('Y-m-d', strtotime('+3 days', strtotime($moveInDate)));
+            // Due date is the move-in date
             
             $stmt = $db->prepare("
                 INSERT INTO invoices (lease_id, invoice_no, issue_date, due_date, status, total_due, balance_due, invoice_type, notes)
@@ -91,7 +103,7 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
                 $leaseId,
                 $advanceInvoiceNo,
                 $moveInDate,
-                $dueDate,
+                $moveInDate, // Due date is the move-in date
                 $advanceRent,
                 $advanceRent
             ]);
@@ -119,7 +131,7 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
                 $leaseId,
                 $depositInvoiceNo,
                 $moveInDate,
-                $dueDate,
+                $moveInDate, // Due date is the move-in date
                 $securityDeposit,
                 $securityDeposit
             ]);
@@ -147,7 +159,7 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
                 $leaseId,
                 $cusaInvoiceNo,
                 $moveInDate,
-                $dueDate,
+                $moveInDate, // Due date is the move-in date
                 $cusaAmount,
                 $cusaAmount
             ]);
@@ -171,8 +183,9 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
                 INSERT INTO invoices (lease_id, invoice_no, issue_date, due_date, status, total_due, balance_due, invoice_type, notes)
                 VALUES (?, ?, ?, ?, 'unpaid', ?, ?, 'water', 'Initial Water Bill Invoice')
             ");
-            // Due date is 1 week after the move-in date (assuming it's the 6th)
-            $dueDate = (new DateTime($moveInDate))->modify('+7 days')->format('Y-m-d');
+            // Due date is 13th of the month (last day before penalty)
+            $moveInDateTime = new DateTime($moveInDate);
+            $dueDate = $moveInDateTime->setDate($moveInDateTime->format('Y'), $moveInDateTime->format('m'), 13)->format('Y-m-d');
             $stmt->execute([
                 $leaseId,
                 $waterInvoiceNo,
@@ -210,6 +223,35 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
             createLedgerEntry($leaseId, 'debit', 'water', 'Initial Water Bill - Move In', $waterAmount, $waterInvoiceId, 'invoice', $moveInDate);
         }
         
+        // Create separate Parking Invoice if applicable
+        if ($parkingAmount > 0) {
+            $parkingInvoiceNo = generateInvoiceNumber('parking');
+            $stmt = $db->prepare("
+                INSERT INTO invoices (lease_id, invoice_no, issue_date, due_date, status, total_due, balance_due, invoice_type, notes)
+                VALUES (?, ?, ?, ?, 'unpaid', ?, ?, 'parking', 'Parking Fee Invoice')
+            ");
+            $stmt->execute([
+                $leaseId,
+                $parkingInvoiceNo,
+                $moveInDate,
+                $moveInDate, // Due date is the move-in date
+                $parkingAmount,
+                $parkingAmount
+            ]);
+            $parkingInvoiceId = $db->getConnection()->lastInsertId();
+            
+            // Add parking invoice item
+            $parkingDescription = "Parking Fee - " . ucfirst($parkingAssignment['parking_type']) . " ({$parkingAssignment['parking_code']})";
+            $stmt = $db->prepare("
+                INSERT INTO invoice_items (invoice_id, kind, description, qty, unit_price, total)
+                VALUES (?, 'parking', ?, 1, ?, ?)
+            ");
+            $stmt->execute([$parkingInvoiceId, $parkingDescription, $parkingAmount, $parkingAmount]);
+            
+            // Create ledger entry for parking
+            createLedgerEntry($leaseId, 'debit', 'parking', $parkingDescription, $parkingAmount, $parkingInvoiceId, 'invoice', $moveInDate);
+        }
+        
         $db->commit();
         
         return [
@@ -218,11 +260,12 @@ function createMoveInBilling($leaseId, $monthlyRent, $moveInDate, $initialWaterR
             'deposit_invoice_id' => $depositInvoiceId,
             'cusa_invoice_id' => $cusaInvoiceId,
             'water_invoice_id' => $waterInvoiceId,
+            'parking_invoice_id' => $parkingInvoiceId ?? null,
             'advance_rent' => $advanceRent,
             'security_deposit' => $securityDeposit,
             'cusa_amount' => $cusaAmount,
             'water_amount' => $waterAmount,
-            'total_amount' => $advanceRent + $securityDeposit + $cusaAmount + $waterAmount
+            'total_amount' => $advanceRent + $securityDeposit + $cusaAmount + $waterAmount + $parkingAmount
         ];
         
     } catch (Exception $e) {
@@ -413,7 +456,7 @@ function recordWaterReading($unitId, $currentReading, $readingDate = null, $crea
         
         // Calculate consumption and cost
         $calculation = calculateWaterConsumption($currentReading, $previousReading);
-        $rate = 80.00; // Default water rate
+        $rate = getEffectiveWaterRate(); // Get persistent water rate from settings
         
         // Record the reading
         $db->query("
@@ -449,6 +492,116 @@ function recordWaterReading($unitId, $currentReading, $readingDate = null, $crea
 }
 
 /**
+ * Automatically apply penalty to overdue water bill
+ */
+function applyWaterBillPenalty($invoiceId) {
+    $db = Database::getInstance();
+    
+    try {
+        // Get invoice details
+        $invoice = $db->fetch("
+            SELECT i.*, ii.total as water_amount
+            FROM invoices i
+            LEFT JOIN invoice_items ii ON i.id = ii.invoice_id AND ii.kind = 'water'
+            WHERE i.id = ? AND i.invoice_type = 'water'
+        ", [$invoiceId]);
+        
+        if (!$invoice) {
+            return ['success' => false, 'error' => 'Invoice not found'];
+        }
+        
+        $dueDate = new DateTime($invoice['due_date']);
+        $today = new DateTime();
+        
+        // Only apply penalty if overdue
+        if ($today <= $dueDate) {
+            return ['success' => true, 'message' => 'Invoice not overdue, no penalty applied'];
+        }
+        
+        $waterAmount = (float)($invoice['water_amount'] ?? 0);
+        $penaltyAmount = round($waterAmount * 0.05, 2);
+        
+        if ($penaltyAmount <= 0) {
+            return ['success' => true, 'message' => 'No penalty to apply'];
+        }
+        
+        // Check if penalty already exists
+        $existingPenalty = $db->fetch("
+            SELECT COUNT(*) as penalty_count 
+            FROM invoice_items 
+            WHERE invoice_id = ? AND kind = 'penalty'
+        ", [$invoiceId]);
+        
+        if ((int)$existingPenalty['penalty_count'] > 0) {
+            return ['success' => true, 'message' => 'Penalty already applied'];
+        }
+        
+        $db->beginTransaction();
+        
+        // Add penalty item
+        $stmt = $db->prepare("
+            INSERT INTO invoice_items (invoice_id, kind, description, qty, unit_price, total, created_at)
+            VALUES (?, 'penalty', ?, 1, ?, ?, NOW())
+        ");
+        $stmt->execute([
+            $invoiceId,
+            'Late Payment Penalty (5%) - Water Bill',
+            $penaltyAmount,
+            $penaltyAmount
+        ]);
+        
+        // Recalculate invoice totals from all items
+        $totalFromItems = $db->fetch("
+            SELECT SUM(total) as total_amount 
+            FROM invoice_items 
+            WHERE invoice_id = ?
+        ", [$invoiceId]);
+        
+        $newTotal = (float)($totalFromItems['total_amount'] ?? 0);
+        
+        // Update invoice totals
+        $stmt = $db->prepare("
+            UPDATE invoices 
+            SET total_due = ?, 
+                balance_due = ?,
+                penalty_amount = COALESCE(penalty_amount, 0) + ?,
+                is_overdue = 1
+            WHERE id = ?
+        ");
+        $stmt->execute([$newTotal, $newTotal, $penaltyAmount, $invoiceId]);
+        
+        // Create ledger entry
+        createLedgerEntry(
+            $invoice['lease_id'],
+            'debit',
+            'penalty',
+            'Water bill late payment penalty (5%)',
+            $penaltyAmount,
+            $invoiceId,
+            'invoice',
+            $today->format('Y-m-d')
+        );
+        
+        $db->commit();
+        
+        return [
+            'success' => true,
+            'penalty_amount' => $penaltyAmount,
+            'message' => "Applied ₱" . number_format($penaltyAmount, 2) . " penalty to water bill"
+        ];
+        
+    } catch (Exception $e) {
+        if ($db->getConnection()->inTransaction()) {
+            $db->rollback();
+        }
+        return [
+            'success' => false,
+            'error' => $e->getMessage()
+        ];
+    }
+}
+
+/**
  * Create ledger entry
  */
 function createLedgerEntry($leaseId, $entryType, $category, $description, $amount, $referenceId = null, $referenceType = null, $entryDate = null)
@@ -461,16 +614,18 @@ function createLedgerEntry($leaseId, $entryType, $category, $description, $amoun
         }
         
         // Map entryType to the type enum used in ledger_entries table
-        // Note: ledger_entries.type enum supports: advance, deposit, rent, water, payment, cusa, parking
+        // Note: ledger_entries.type enum supports: advance, deposit, rent, water, payment, cusa, parking, penalty, maintenance, other
         $typeMapping = [
             'advance' => 'advance',
             'deposit' => 'deposit', 
             'rent' => 'rent',
             'water' => 'water',
             'payment' => 'payment',
-            'penalty' => 'rent', // Map penalty to rent type
+            'penalty' => 'penalty',
+            'maintenance' => 'maintenance',
             'cusa' => 'cusa',
-            'parking' => 'parking'
+            'parking' => 'parking',
+            'other' => 'other'
         ];
         
         $type = $typeMapping[$category] ?? 'rent';
